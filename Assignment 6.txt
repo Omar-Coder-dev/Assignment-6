@@ -1,0 +1,170 @@
+-- =========================================
+-- (1) Create Database and Tables
+-- =========================================
+
+CREATE DATABASE IF NOT EXISTS retail_store;
+USE retail_store;
+
+CREATE TABLE suppliers (
+    SupplierID INT AUTO_INCREMENT PRIMARY KEY,
+    SupplierName TEXT,
+    ContactNumber TEXT
+);
+
+CREATE TABLE products (
+    ProductID INT AUTO_INCREMENT PRIMARY KEY,
+    ProductName TEXT,
+    Price DECIMAL(10,2),
+    StockQuantity INT,
+    SupplierID INT,
+    FOREIGN KEY (SupplierID) REFERENCES suppliers(SupplierID)
+);
+
+CREATE TABLE sales (
+    SaleID INT AUTO_INCREMENT PRIMARY KEY,
+    ProductID INT,
+    QuantitySold INT,
+    SaleDate DATE,
+    FOREIGN KEY (ProductID) REFERENCES products(ProductID)
+);
+
+-- =========================================
+-- (2) Add Category column to Products
+-- =========================================
+
+ALTER TABLE products
+ADD Category TEXT;
+
+-- =========================================
+-- (3) Remove Category column from Products
+-- =========================================
+
+ALTER TABLE products
+DROP COLUMN Category;
+
+-- =========================================
+-- (4) Change ContactNumber to VARCHAR(15)
+-- =========================================
+
+ALTER TABLE suppliers
+MODIFY ContactNumber VARCHAR(15);
+
+-- =========================================
+-- (5) Add NOT NULL to ProductName
+-- =========================================
+
+ALTER TABLE products
+MODIFY ProductName TEXT NOT NULL;
+
+-- =========================================
+-- (6a) Insert Supplier FreshFoods
+-- =========================================
+
+INSERT INTO suppliers (SupplierName, ContactNumber)
+VALUES ('FreshFoods', '01001234567');
+
+-- =========================================
+-- (6b) Insert Products from FreshFoods
+-- =========================================
+
+INSERT INTO products (ProductName, Price, StockQuantity, SupplierID)
+VALUES
+('Milk', 15.00, 50, (SELECT SupplierID FROM suppliers WHERE SupplierName = 'FreshFoods')),
+('Bread', 10.00, 30, (SELECT SupplierID FROM suppliers WHERE SupplierName = 'FreshFoods')),
+('Eggs', 20.00, 40, (SELECT SupplierID FROM suppliers WHERE SupplierName = 'FreshFoods'));
+
+-- =========================================
+-- (6c) Insert Sale of Milk
+-- =========================================
+
+INSERT INTO sales (ProductID, QuantitySold, SaleDate)
+VALUES (
+    (SELECT ProductID FROM products WHERE ProductName = 'Milk'),
+    2,
+    '2025-05-20'
+);
+
+-- =========================================
+-- (7) Update price of Bread
+-- =========================================
+
+UPDATE products
+SET Price = 25.00
+WHERE ProductName = 'Bread';
+
+-- =========================================
+-- (8) Delete product Eggs
+-- =========================================
+
+DELETE FROM products
+WHERE ProductName = 'Eggs';
+
+-- =========================================
+-- (9) Total quantity sold per product
+-- =========================================
+
+SELECT p.ProductName, SUM(s.QuantitySold) AS TotalSold
+FROM products p
+LEFT JOIN sales s ON p.ProductID = s.ProductID
+GROUP BY p.ProductName;
+
+-- =========================================
+-- (10) Product with highest stock
+-- =========================================
+
+SELECT *
+FROM products
+ORDER BY StockQuantity DESC
+LIMIT 1;
+
+-- =========================================
+-- (11) Suppliers starting with 'F'
+-- =========================================
+
+SELECT *
+FROM suppliers
+WHERE SupplierName LIKE 'F%';
+
+-- =========================================
+-- (12) Products never sold
+-- =========================================
+
+SELECT p.*
+FROM products p
+LEFT JOIN sales s ON p.ProductID = s.ProductID
+WHERE s.SaleID IS NULL;
+
+-- =========================================
+-- (13) Sales with product name and date
+-- =========================================
+
+SELECT p.ProductName, s.QuantitySold, s.SaleDate
+FROM sales s
+JOIN products p ON s.ProductID = p.ProductID;
+
+-- =========================================
+-- (14) Create user and grant SELECT, INSERT, UPDATE
+-- =========================================
+
+CREATE USER IF NOT EXISTS 'store_manager'@'localhost'
+IDENTIFIED BY 'password123';
+
+GRANT SELECT, INSERT, UPDATE
+ON retail_store.*
+TO 'store_manager'@'localhost';
+
+-- =========================================
+-- (15) Revoke UPDATE permission
+-- =========================================
+
+REVOKE UPDATE
+ON retail_store.*
+FROM 'store_manager'@'localhost';
+
+-- =========================================
+-- (16) Grant DELETE only on Sales table
+-- =========================================
+
+GRANT DELETE
+ON retail_store.sales
+TO 'store_manager'@'localhost';
